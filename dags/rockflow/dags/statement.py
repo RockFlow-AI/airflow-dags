@@ -672,3 +672,48 @@ tiger_report_sync = tiger_report_sync_dag(
 # 晚间兜底两轮，与尊嘉 statement_sync_file_2010 / _23 同一思路
 tiger_report_sync_late = tiger_report_sync_dag(
     "tiger_report_sync_late", '50 20,23 * * *', 'fileDate=' + TIGER_FILE_DATE, 3, timedelta(minutes=30))
+
+
+# 老虎 O1 标的合约报表（tradable_contracts.{T}.{T}.csv，全量合约）→ ticker 标的夜盘标识（23×5，交易夜盘完全以老虎为准）：
+# flow-statement 从老虎 SFTP 拉 T 日的 O1，取 support_overnight（Yes → 1 支持夜盘，No → 0 不支持），整批覆盖
+# flow_ticker_stock_profile.overnight_permission（快照里没有的美股正股写 0）。
+# 老虎推送时间：北京时间周一至周五 09:30、10:30、20:30 各一次，同一个 T 覆盖写同一个文件。T 是推送那一刻的美东日期
+# （2026-12-01 钉过：北京 10:30 推的是 20261130，北京 20:30 推的是 20261201），所以按北京时间在每次推送后 10 分钟调一次，
+# T 取本次调度点换算成美东的日期（重试不变）：
+#   09:40 / 10:40 → 美东前一天晚上（冬令时 20:40 / 21:40，夏令时 21:40 / 22:40），给当晚夜盘用；周一这两轮对应美东周日晚的夜盘
+#   20:40       → 美东当天早上（冬令时 07:40，夏令时 08:40），盘前生效
+# 冬令时 09:40 那轮赶在 21:00 夜盘开盘前落库；夏令时老虎 09:30 的推送本身就晚于开盘，开盘后约 40 分钟用的是早上那份。
+# 接口幂等（同一份文件重放是空操作）。文件还没到时接口返回 404（data.failure=MISSING），这里判失败，10 分钟后重试两次。
+# ticker 因支持夜盘的标的数比现有少太多而拒绝落库（applied=false）时接口照常返回、不重试，由 statement 发飞书告警，人工确认后
+# 手工 trigger 并带 conf {"date": "yyyyMMdd", "force": "true"}。
+# 依赖 flow-statement 的 /inner/tiger/overnight-contracts/sync 和 Apollo flow.statement.tiger.overnight-contracts.enabled、
+# publisher=ticker，上线前保持暂停。
+TIGER_O1_QUERY = ("date={{ (dag_run.conf or {}).get('date') "
+                  "or data_interval_end.in_timezone('America/New_York').strftime('%Y%m%d') }}"
+                  "&force={{ (dag_run.conf or {}).get('force', 'false') }}")
+
+tiger_overnight_contracts_sync = DAG(
+    "tiger_overnight_contracts_sync",
+    catchup=False,
+    start_date=pendulum.datetime(2026, 12, 1, 0, 0, tz='Asia/Shanghai'),
+    schedule_interval='40 9,10,20 * * 1-5',
+    max_active_runs=1,
+    default_args={
+        "owner": "guoshizhe",
+        "depends_on_past": False,
+        "retries": 2,
+        "retry_delay": timedelta(minutes=10)
+    }
+)
+
+SimpleHttpOperator(
+    task_id='tiger_overnight_contracts_sync',
+    method='PATCH',
+    http_conn_id='flow-statement',
+    endpoint='/inner/tiger/overnight-contracts/sync?' + TIGER_O1_QUERY,
+    response_check=lambda response: response.json()['code'] == 200
+    and not (response.json().get('data') or {}).get('failure')
+    and bool((response.json().get('data') or {}).get('published')),
+    extra_options={"timeout": 300},
+    dag=tiger_overnight_contracts_sync,
+)
