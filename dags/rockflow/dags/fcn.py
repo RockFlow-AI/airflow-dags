@@ -11,11 +11,12 @@ from airflow.providers.http.operators.http import SimpleHttpOperator
 # 时间取美东 19:00（北京时间次日 07:00–08:00）：金马当天观察、定盘结果已出，运营上班前数据已齐。
 # 接口同步逐笔执行，返回 {scanned, updated}（order-processor 日志 FCN lifecycle sync scanned）；
 # 单笔失败不会让整批失败，由 order-processor 记连续失败次数并发飞书报警。
-# 依赖 Airflow 连接 order-processor（k8s 服务 order-processor，NodePort 30859），上线前需在 Airflow 配好。
+# 依赖 Airflow 连接 order-processor（http，host order-processor.sim、端口 80，同其他服务的写法），上线前需在 Airflow 配好。
+# start_date 要早于手动触发的时间，否则手动触发的 run 不会生成任务、空跑成功；catchup=False 不会补跑历史。
 fcn_lifecycle_sync = DAG(
     "fcn_lifecycle_sync",
     catchup=False,
-    start_date=pendulum.datetime(2026, 12, 15, tz='America/New_York'),
+    start_date=pendulum.datetime(2026, 12, 1, tz='America/New_York'),
     schedule_interval='0 19 * * *',
     max_active_runs=1,
     default_args={
