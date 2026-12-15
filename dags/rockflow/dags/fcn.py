@@ -36,3 +36,28 @@ SimpleHttpOperator(
     extra_options={"timeout": 1800},
     dag=fcn_lifecycle_sync,
 )
+
+fcn_product_demise_expired = DAG(
+    "fcn_product_demise_expired",
+    catchup=False,
+    start_date=pendulum.datetime(2026, 12, 15, tz='Aisa/Shanghai'),
+    schedule_interval='30/15 15-17 * * *',
+    max_active_runs=1,
+    default_args={
+        "owner": "yinxiang",
+        "depends_on_past": False,
+        "retries": 1,
+        "retry_delay": timedelta(minutes=10),
+    }
+)
+
+SimpleHttpOperator(
+    task_id='fcn_product_demise_expired',
+    method='POST',
+    http_conn_id='flow-ticker-service',
+    headers={'operator': 'airflow'},
+    endpoint='/ticker/inner/fcn/products/demise-expired',
+    response_check=lambda response: response.json()['code'] == 200,
+    extra_options={"timeout": 1800},
+    dag=fcn_product_demise_expired,
+)
