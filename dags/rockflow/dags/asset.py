@@ -116,3 +116,33 @@ SimpleHttpOperator(
     extra_options={"timeout": 600},
     dag=yield_stat_simulation,
 )
+
+
+# 存钱罐待成交汇总飞书提醒：港股交易日截止时间（Apollo ledger.money-box.cut-off-time，生产 09:30）一过，
+# 把要去上手申购 / 赎回的金额、笔数和成交净值发到存钱罐群，运营照着去上手申赎，再到后台点成交。
+# 非港股交易日 ledger 自己跳过不发。截止时间改了，这里的 cron 要跟着挪到截止时间之后。
+# 投递走 user-notification：flow-notification 按 MONEY_BOX_PENDING 模板发到存钱罐群。模板没建时不发也不报错，
+# 任务照样成功，所以看群里有没有收到，不看任务颜色。当天手工补发用 ?resend=true，否则被 12 小时限流吞掉。
+money_box_pending_notify = DAG(
+    "money_box_pending_notify",
+    catchup=False,
+    start_date=pendulum.datetime(2026, 12, 15, tz='Asia/Shanghai'),
+    schedule_interval='35 9 * * 1-5',
+    max_active_runs=1,
+    default_args={
+        "owner": "guoshizhe",
+        "depends_on_past": False,
+        "retries": 2,
+        "retry_delay": timedelta(minutes=5),
+    }
+)
+
+SimpleHttpOperator(
+    task_id='money_box_pending_notify',
+    method='POST',
+    http_conn_id='flow-ledger',
+    endpoint='/ledger/inner/money-box/orders/pending/notify',
+    response_check=lambda response: response.json()['code'] == 200,
+    extra_options={"timeout": 60},
+    dag=money_box_pending_notify,
+)
