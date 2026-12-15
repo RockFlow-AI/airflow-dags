@@ -40,7 +40,7 @@ SimpleHttpOperator(
 fcn_product_demise_expired = DAG(
     "fcn_product_demise_expired",
     catchup=False,
-    start_date=pendulum.datetime(2026, 12, 15, tz='Aisa/Shanghai'),
+    start_date=pendulum.datetime(2026, 12, 15, tz='Asia/Shanghai'),
     schedule_interval='30/15 15-17 * * *',
     max_active_runs=1,
     default_args={
