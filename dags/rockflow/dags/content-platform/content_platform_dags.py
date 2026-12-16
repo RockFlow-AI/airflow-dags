@@ -63,7 +63,9 @@ def make_dag(dag_id, arguments, params=None, schedule_interval=None, timezone="U
 make_dag(
     "big_mover_price_us",
     ["jobs/event_data_source/big_mover_price_us.py"],
-    schedule_interval="30 17 * * *",
+    # 2026-12-09 起 Polygon 在美东 17:30 拒绝当天数据（403），次日可取；17:30–19:30 每小时试一次，
+    # 已写入的日期脚本自己跳过。要赶在美东 20:00 的日报（positions_card_daily_generate）之前写进去。
+    schedule_interval="30 17-19 * * *",
     timezone="America/New_York",
 )
 
@@ -71,7 +73,9 @@ make_dag(
 make_dag(
     "big_mover_volume_us",
     ["jobs/event_data_source/big_mover_volume_us.py"],
-    schedule_interval="30 17 * * *",
+    # 2026-12-09 起 Polygon 在美东 17:30 拒绝当天数据（403），次日可取；17:30–19:30 每小时试一次，
+    # 已写入的日期脚本自己跳过。要赶在美东 20:00 的日报（positions_card_daily_generate）之前写进去。
+    schedule_interval="30 17-19 * * *",
     timezone="America/New_York",
 )
 
