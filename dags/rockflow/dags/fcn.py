@@ -47,7 +47,7 @@ fcn_product_demise_expired = DAG(
         "owner": "yinxiang",
         "depends_on_past": False,
         "retries": 1,
-        "retry_delay": timedelta(minutes=10),
+        "retry_delay": timedelta(minutes=5),
     }
 )
 
@@ -72,7 +72,7 @@ fcn_order_sync = DAG(
         "owner": "yinxiang",
         "depends_on_past": False,
         "retries": 1,
-        "retry_delay": timedelta(minutes=10),
+        "retry_delay": timedelta(minutes=5),
     }
 )
 
