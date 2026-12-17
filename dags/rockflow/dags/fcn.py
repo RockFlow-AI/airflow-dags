@@ -61,3 +61,28 @@ SimpleHttpOperator(
     extra_options={"timeout": 1800},
     dag=fcn_product_demise_expired,
 )
+
+fcn_order_sync = DAG(
+    "fcn_order_sync",
+    catchup=False,
+    start_date=pendulum.datetime(2026, 12, 17, tz='Asia/Shanghai'),
+    schedule_interval='*/10 * * * *',
+    max_active_runs=1,
+    default_args={
+        "owner": "yinxiang",
+        "depends_on_past": False,
+        "retries": 1,
+        "retry_delay": timedelta(minutes=10),
+    }
+)
+
+SimpleHttpOperator(
+    task_id='fcn_order_sync',
+    method='POST',
+    http_conn_id='order-processor',
+    headers={'operator': 'airflow'},
+    endpoint='/inner/fcn/trade-orders/sync',
+    response_check=lambda response: response.json()['code'] == 200,
+    extra_options={"timeout": 1800},
+    dag=fcn_order_sync,
+)
