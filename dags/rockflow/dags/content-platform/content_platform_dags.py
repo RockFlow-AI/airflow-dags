@@ -32,7 +32,28 @@ DEFAULT_ARGS = {
 }
 
 
-def make_dag(dag_id, arguments, params=None, schedule_interval=None, timezone="UTC"):
+def make_pod(task_id, arguments, **kwargs):
+    return KubernetesPodOperator(
+        task_id=task_id,
+        name=task_id.replace("_", "-"),
+        namespace=ENV,
+        image=IMAGE,
+        cmds=["python"],
+        arguments=arguments,
+        container_resources=k8s.V1ResourceRequirements(
+            requests={"cpu": "500m", "memory": "512Mi"},
+            limits={"cpu": "1", "memory": "1Gi"},
+        ),
+        env_vars=[k8s.V1EnvVar(name="NAMESPACE", value=ENV)] if ENV == "prod" else [],
+        get_logs=True,
+        is_delete_operator_pod=True,
+        secrets=[secret_file],
+        **kwargs,
+    )
+
+
+def make_dag(dag_id, arguments, params=None, schedule_interval=None, timezone="UTC", then=None):
+    """then: [(task_id, arguments), ...]，同一个 DAG 里在主任务结束后依次再跑（主任务失败也跑）。"""
     with DAG(
         dag_id,
         tags=["content-platform-airflow-data"],
@@ -42,22 +63,11 @@ def make_dag(dag_id, arguments, params=None, schedule_interval=None, timezone="U
         default_args=DEFAULT_ARGS,
         params=params,
     ):
-        KubernetesPodOperator(
-            task_id=dag_id,
-            name=dag_id.replace("_", "-"),
-            namespace=ENV,
-            image=IMAGE,
-            cmds=["python"],
-            arguments=arguments,
-            container_resources=k8s.V1ResourceRequirements(
-                requests={"cpu": "500m", "memory": "512Mi"},
-                limits={"cpu": "1", "memory": "1Gi"},
-            ),
-            env_vars=[k8s.V1EnvVar(name="NAMESPACE", value=ENV)] if ENV == "prod" else [],
-            get_logs=True,
-            is_delete_operator_pod=True,
-            secrets=[secret_file],
-        )
+        prev = make_pod(dag_id, arguments)
+        for task_id, task_arguments in then or []:
+            task = make_pod(task_id, task_arguments, trigger_rule="all_done")
+            prev >> task
+            prev = task
 
 ##### data
 make_dag(
@@ -165,6 +175,10 @@ make_dag(
     ["jobs/content_generate.py/positions_card_daily_generate.py"],
     schedule_interval="00 20 * * *",
     timezone="America/New_York",
+    # 日报出完接着翻英文：此前只靠美东 22:00 的 translate_daily_generate，
+    # 中间两小时英文首页查不到英文日报，只能出兜底卡（和中文日报对不上）。
+    # 22:00 那次保留，兜住之后才出的中文卡（如 21:00 的投教卡）。
+    then=[("translate_after_daily", ["jobs/content_generate.py/translate_daily_generate.py"])],
 )
 
 
