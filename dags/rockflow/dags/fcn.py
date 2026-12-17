@@ -81,7 +81,7 @@ SimpleHttpOperator(
     method='POST',
     http_conn_id='order-processor',
     headers={'operator': 'airflow'},
-    endpoint='/inner/fcn/trade-orders/sync',
+    endpoint='/funds/inner/fcn/trade-orders/sync',
     response_check=lambda response: response.json()['code'] == 200,
     extra_options={"timeout": 1800},
     dag=fcn_order_sync,
