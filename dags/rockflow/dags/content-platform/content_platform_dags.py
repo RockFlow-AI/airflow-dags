@@ -18,7 +18,7 @@ secret_file = Secret(
     deploy_target="/root/.ssh",
     secret="prod-ssh-secret" if ENV == "prod" else "devpod-ssh-secret",
 )
-image_tag = "d29a022b49fbfe43827f0c203280050b6a0ba57e"
+image_tag = "a56272a8acb0649b84afd369887ea6824e794b3b"
 IMAGES = {
     "prod": f"rockflow-registry-vpc.ap-southeast-1.cr.aliyuncs.com/packages/content-platform-airflow:{image_tag}",
     "airflow":  f"rockflow-registry.ap-southeast-1.cr.aliyuncs.com/packages/content-platform-airflow:{image_tag}",
@@ -187,7 +187,7 @@ make_dag(
     ["jobs/content_generate.py/investor_education_generate.py"],
     schedule_interval="00 21 * * 3,6",
     timezone="America/New_York",
-
+    then=[("translate_after_edu", ["jobs/content_generate.py/translate_daily_generate.py", "--skip-market-check"])],
 )
 
 make_dag(
