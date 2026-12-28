@@ -342,7 +342,7 @@ payment_reconcile_remind = DAG(
 SimpleHttpOperator(
     task_id='payment_reconcile_remind',
     method='POST',
-    http_conn_id='flow-order',
+    http_conn_id='flow-order-service',
     endpoint='/order/inner/reconcile/remind',
     response_check=lambda response: response.json()['code'] == 200,
     extra_options={"timeout": 60},
