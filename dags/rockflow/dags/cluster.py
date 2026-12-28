@@ -326,3 +326,25 @@ SimpleHttpOperator(
     extra_options={"timeout": 600},
     dag=fetch_exchange_rate,
 )
+
+payment_reconcile_remind = DAG(
+    "payment_reconcile_remind",
+    catchup=False,
+    start_date=pendulum.datetime(2026, 12, 28, tz='Asia/Shanghai'),
+    schedule_interval='0 14 * * *',
+    default_args={
+        "owner": "guohongtao",
+        "depends_on_past": False,
+        "retries": 0,
+    }
+)
+
+SimpleHttpOperator(
+    task_id='payment_reconcile_remind',
+    method='POST',
+    http_conn_id='flow-order',
+    endpoint='/order/inner/reconcile/remind',
+    response_check=lambda response: response.json()['code'] == 200,
+    extra_options={"timeout": 60},
+    dag=payment_reconcile_remind,
+)
