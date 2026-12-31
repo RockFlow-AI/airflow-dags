@@ -348,3 +348,26 @@ SimpleHttpOperator(
     extra_options={"timeout": 60},
     dag=payment_reconcile_remind,
 )
+
+deposit_receipt_deadline = DAG(
+    "deposit_receipt_deadline",
+    catchup=False,
+    max_active_runs=1,
+    start_date=pendulum.datetime(2026, 12, 31, tz='Asia/Shanghai'),
+    schedule_interval='*/5 * * * *',
+    default_args={
+        "owner": "guohongtao",
+        "depends_on_past": False,
+        "retries": 0,
+    }
+)
+
+SimpleHttpOperator(
+    task_id='deposit_receipt_deadline',
+    method='POST',
+    http_conn_id='flow-master-account',
+    endpoint='/inner/masterAccounts/deposit/receipt/deadline/task',
+    response_check=lambda response: response.json()['code'] == 200,
+    extra_options={"timeout": 240},
+    dag=deposit_receipt_deadline,
+)
