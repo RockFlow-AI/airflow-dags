@@ -17,8 +17,7 @@ secret_file = Secret(
     deploy_target="/root/.ssh",
     secret="prod-ssh-secret" if ENV == "prod" else "devpod-ssh-secret",
 )
-# TODO 上线前换成 content-platform-airflow 含 rf_daily_generate.py 的 40 位 commit sha（镜像打好之后再改）
-image_tag = "REPLACE_WITH_COMMIT_SHA"
+image_tag = "4275fc5850630dc6e7ccc3b7a75a4485c5cc349d"
 REGISTRY = {
     "prod": "rockflow-registry-vpc.ap-southeast-1.cr.aliyuncs.com",
     "airflow": "rockflow-registry.ap-southeast-1.cr.aliyuncs.com",
